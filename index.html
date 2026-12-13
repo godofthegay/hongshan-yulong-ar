@@ -18,7 +18,6 @@
   #go { margin-top:34px; padding:15px 52px; border-radius:40px; border:1px solid rgba(201,180,122,.65);
         background:rgba(201,180,122,.12); color:#f0ead8; font-size:16px; letter-spacing:3px; }
   #go:active { background:rgba(201,180,122,.28); }
-  #go:disabled { opacity:.45; }
   #tip { position:fixed; left:0; right:0; bottom:calc(24px + env(safe-area-inset-bottom));
          z-index:20; text-align:center; font-size:13px; letter-spacing:2px; color:#ece6d6;
          text-shadow:0 2px 10px rgba(0,0,0,.9); pointer-events:none; opacity:0; transition:opacity .5s; }
@@ -26,8 +25,6 @@
   #snd { position:fixed; right:14px; top:calc(14px + env(safe-area-inset-top)); z-index:25;
          width:42px; height:42px; border-radius:50%; border:1px solid rgba(201,180,122,.5);
          background:rgba(10,14,11,.55); color:#e8dcbb; font-size:17px; display:none; }
-  #err { position:fixed; inset:0; z-index:40; display:none; align-items:center; justify-content:center;
-         padding:10vw; background:#0c0f0d; color:#cbbd95; font-size:14px; line-height:2; text-align:center; }
 </style>
 </head>
 <body>
@@ -37,15 +34,11 @@
            color-space="sRGB" renderer="colorManagement: true, physicallyCorrectLights: true; antialias: true"
            vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
 
-    <a-assets>
-      <video id="v0" src="https://cdn.jsdelivr.net/gh/godofthegay/hongshan-yulong-ar@main/assets/yulong.mp4" preload="metadata" muted playsinline webkit-playsinline loop></video>
-    </a-assets>
-
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
-    <!-- 识别图 yvlong.jpg 为 3:4，视频贴合覆盖在识别图位置 -->
+    <!-- 识别图 yvlong.jpg 为 3:4，视频贴合覆盖在识别图位置；视频延迟到识别/点击后才加载 -->
     <a-entity id="t0" mindar-image-target="targetIndex: 0">
-      <a-video src="#v0" width="1" height="1.333" position="0 0 0"></a-video>
+      <a-video id="arv" width="1" height="1.333" position="0 0 0" muted playsinline webkit-playsinline loop></a-video>
     </a-entity>
 
   </a-scene>
@@ -55,12 +48,11 @@
   <h1>红 山 玉 龙</h1>
   <h2>中华龙源 · AR 数字文创</h2>
   <p>将镜头对准玉龙识别图<br>纹样动画会出现在它原来的位置上</p>
-  <button id="go" disabled>加载中…</button>
+  <button id="go">开始 AR</button>
 </div>
 
 <div id="tip">镜头对准玉龙图，慢慢靠近</div>
 <button id="snd">♪</button>
-<div id="err">缺少 targets.mind —— 请先按说明编译识别图后放进本文件夹。</div>
 
 <script src="https://cdn.jsdelivr.net/npm/aframe@1.4.2/dist/aframe-master.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
@@ -71,32 +63,34 @@
   var goBtn   = document.getElementById('go');
   var tip     = document.getElementById('tip');
   var snd     = document.getElementById('snd');
-  var err     = document.getElementById('err');
-  var vid     = document.getElementById('v0');
+  var arv     = document.getElementById('arv');
   var target  = document.getElementById('t0');
   var soundOn = true;
+  var vidStarted = false;
+  var VIDURL = 'https://cdn.jsdelivr.net/gh/godofthegay/hongshan-yulong-ar@main/assets/yulong.mp4';
+
+  function ensureVideo() {
+    if (!vidStarted) {
+      arv.setAttribute('src', VIDURL);
+      vidStarted = true;
+    }
+  }
 
   target.addEventListener('targetFound', function () {
     tip.classList.remove('on');
     snd.style.display = 'block';
-    vid.muted = !soundOn;
-    vid.currentTime = 0;
-    var p = vid.play();
+    ensureVideo();
+    arv.muted = !soundOn;
+    arv.currentTime = 0;
+    var p = arv.play();
     if (p && p.catch) p.catch(function () {});
   });
 
   target.addEventListener('targetLost', function () {
-    vid.pause();
-    vid.currentTime = 0;
+    arv.pause();
+    arv.currentTime = 0;
     tip.classList.add('on');
   });
-
-  function onSceneReady() {
-    goBtn.disabled = false;
-    goBtn.textContent = '开始 AR';
-  }
-  if (scene.hasLoaded) { onSceneReady(); }
-  else { scene.addEventListener('loaded', onSceneReady); }
 
   function startAR() {
     try {
@@ -107,13 +101,16 @@
   }
 
   goBtn.addEventListener('click', function () {
-    vid.muted = false;
-    var p = vid.play();
-    if (p && p.then) p.then(function () { vid.pause(); vid.currentTime = 0; })
+    // 用户手势内预加载视频并解锁音频
+    ensureVideo();
+    arv.muted = true;
+    var p = arv.play();
+    if (p && p.catch) p.catch(function () {});
+    if (p && p.then) p.then(function () { arv.pause(); arv.currentTime = 0; })
                       .catch(function () {});
+
     startEl.style.display = 'none';
     if (!startAR()) {
-      // MindAR 还没就绪，等场景加载完成后再启动摄像头
       if (scene.hasLoaded) {
         setTimeout(startAR, 300);
       } else {
@@ -127,7 +124,7 @@
   snd.addEventListener('click', function () {
     soundOn = !soundOn;
     snd.textContent = soundOn ? '♪' : '✕';
-    vid.muted = !soundOn;
+    arv.muted = !soundOn;
   });
 })();
 </script>
