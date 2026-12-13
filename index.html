@@ -76,13 +76,6 @@
   var target  = document.getElementById('t0');
   var soundOn = true;
 
-  fetch('https://cdn.jsdelivr.net/gh/godofthegay/hongshan-yulong-ar@main/targets.mind', { method: 'HEAD' }).then(function (r) {
-    if (!r.ok) throw 0;
-  }).catch(function () {
-    startEl.style.display = 'none';
-    err.style.display = 'flex';
-  });
-
   target.addEventListener('targetFound', function () {
     tip.classList.remove('on');
     snd.style.display = 'block';
