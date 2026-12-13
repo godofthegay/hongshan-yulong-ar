@@ -22,10 +22,71 @@
          z-index:20; text-align:center; font-size:13px; letter-spacing:2px; color:#ece6d6;
          text-shadow:0 2px 10px rgba(0,0,0,.9); pointer-events:none; opacity:0; transition:opacity .5s; }
   #tip.on { opacity:.92; }
+  #status { position:fixed; left:0; right:0; top:50%; z-index:45; margin-top:-24px; text-align:center;
+            font-size:14px; letter-spacing:2px; color:#e8dcbb; display:none; pointer-events:none; }
   #snd { position:fixed; right:14px; top:calc(14px + env(safe-area-inset-top)); z-index:25;
          width:42px; height:42px; border-radius:50%; border:1px solid rgba(201,180,122,.5);
          background:rgba(10,14,11,.55); color:#e8dcbb; font-size:17px; display:none; }
 </style>
+<script>
+  // 早期加载：按钮点击即时响应，不依赖 aframe/mindar 是否下载完成
+  var _started = false;
+
+  function goStart() {
+    var scene = document.querySelector('a-scene');
+    var startEl = document.getElementById('start');
+    var tip = document.getElementById('tip');
+    var statusEl = document.getElementById('status');
+    var arv = document.getElementById('arv');
+
+    if (startEl) startEl.style.display = 'none';
+
+    function tryStart() {
+      try {
+        var ar = scene && scene.components ? scene.components['mindar-image'] : null;
+        if (ar && ar.start) { ar.start(); return true; }
+      } catch (e) {}
+      return false;
+    }
+
+    function showStatus(t) {
+      if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = t; }
+    }
+
+    if (tryStart()) {
+      _started = true;
+      if (statusEl) statusEl.style.display = 'none';
+    } else {
+      showStatus('正在加载识别引擎，请稍候…');
+      var n = 0;
+      var timer = setInterval(function () {
+        n++;
+        if (tryStart()) {
+          clearInterval(timer);
+          _started = true;
+          if (statusEl) statusEl.style.display = 'none';
+          return;
+        }
+        if (n > 60) {
+          clearInterval(timer);
+          showStatus('识别引擎加载超时，请刷新页面重试');
+        }
+      }, 500);
+    }
+
+    // 预加载视频 + 解锁音频
+    if (arv) {
+      try {
+        arv.muted = true;
+        var p = arv.play();
+        if (p && p.catch) p.catch(function () {});
+        if (p && p.then) p.then(function () { arv.pause(); arv.currentTime = 0; }).catch(function () {});
+      } catch (e) {}
+    }
+
+    if (tip) setTimeout(function () { tip.classList.add('on'); }, 1500);
+  }
+</script>
 </head>
 <body>
 
@@ -36,7 +97,6 @@
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
-    <!-- 识别图 yvlong.jpg 为 3:4，视频贴合覆盖在识别图位置；视频延迟到识别/点击后才加载 -->
     <a-entity id="t0" mindar-image-target="targetIndex: 0">
       <a-video id="arv" width="1" height="1.333" position="0 0 0" muted playsinline webkit-playsinline loop></a-video>
     </a-entity>
@@ -48,23 +108,21 @@
   <h1>红 山 玉 龙</h1>
   <h2>中华龙源 · AR 数字文创</h2>
   <p>将镜头对准玉龙识别图<br>纹样动画会出现在它原来的位置上</p>
-  <button id="go">开始 AR</button>
+  <button id="go" onclick="goStart()">开始 AR</button>
 </div>
 
 <div id="tip">镜头对准玉龙图，慢慢靠近</div>
+<div id="status">正在加载识别引擎，请稍候…</div>
 <button id="snd">♪</button>
 
 <script src="https://cdn.jsdelivr.net/npm/aframe@1.4.2/dist/aframe-master.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
 <script>
 (function () {
-  var scene  = document.querySelector('a-scene');
-  var startEl = document.getElementById('start');
-  var goBtn   = document.getElementById('go');
-  var tip     = document.getElementById('tip');
-  var snd     = document.getElementById('snd');
-  var arv     = document.getElementById('arv');
-  var target  = document.getElementById('t0');
+  var tip    = document.getElementById('tip');
+  var snd    = document.getElementById('snd');
+  var arv    = document.getElementById('arv');
+  var target = document.getElementById('t0');
   var soundOn = true;
   var vidStarted = false;
   var VIDURL = 'https://cdn.jsdelivr.net/gh/godofthegay/hongshan-yulong-ar@main/assets/yulong.mp4';
@@ -90,35 +148,6 @@
     arv.pause();
     arv.currentTime = 0;
     tip.classList.add('on');
-  });
-
-  function startAR() {
-    try {
-      var ar = scene.components['mindar-image'];
-      if (ar && ar.start) { ar.start(); return true; }
-    } catch (e) { console.warn(e); }
-    return false;
-  }
-
-  goBtn.addEventListener('click', function () {
-    // 用户手势内预加载视频并解锁音频
-    ensureVideo();
-    arv.muted = true;
-    var p = arv.play();
-    if (p && p.catch) p.catch(function () {});
-    if (p && p.then) p.then(function () { arv.pause(); arv.currentTime = 0; })
-                      .catch(function () {});
-
-    startEl.style.display = 'none';
-    if (!startAR()) {
-      if (scene.hasLoaded) {
-        setTimeout(startAR, 300);
-      } else {
-        scene.addEventListener('loaded', function () { setTimeout(startAR, 300); });
-      }
-    }
-    snd.style.display = 'block';
-    setTimeout(function () { tip.classList.add('on'); }, 1500);
   });
 
   snd.addEventListener('click', function () {
